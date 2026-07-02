@@ -1,0 +1,44 @@
+# Virtual environments
+.venv/
+tf310/
+env/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Generated outputs
+results/
+static/temp/
+*.h5
+*.weights.h5
+
+# Scratch/temp files
+scratch/
+
+# Documents (not source code)
+claude.docx
+claude.md
+claude_report.docx
+CardioAI_Project_Presentation.pptx
+
+# Lib (mock emulator)
+lib/
+
+# Disease folder
+Disease/
