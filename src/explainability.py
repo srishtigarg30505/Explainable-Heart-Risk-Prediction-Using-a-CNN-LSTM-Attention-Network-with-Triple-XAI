@@ -60,17 +60,16 @@ def compute_grad_cam_2d(model, sample_input, layer_name='conv2d_final'):
 
 def get_attention_weights(model, sample_input):
     """
-    Extracts attention weights (alphas) from the custom TabularAttention layer.
+    Extracts attention weights (alphas) from the attention mechanism.
     """
     try:
         att_layer = model.get_layer('tabular_attention')
-        # The TabularAttention returns (context, alphas). Extract alphas (index 1)
         alphas_tensor = att_layer.output[1]
         
         # Build Keras model to output attention weights directly
         att_model = tf.keras.models.Model(inputs=model.input, outputs=alphas_tensor)
-        alphas = att_model(sample_input) # Shape: (1, T, 1)
-        return alphas.numpy()[0, :, 0] # Squeeze to (T,)
+        alphas = att_model(sample_input) # Shape: (1, seq_len, 1)
+        return alphas.numpy()[0, :, 0] # Squeeze to (seq_len,)
     except Exception as e:
         print(f"Attention weights extraction failed: {e}")
         return None
@@ -119,7 +118,7 @@ def aggregate_one_hot_weights(processed_weights, feature_mapping, original_featu
         if orig_feat in feature_mapping:
             indices = feature_mapping[orig_feat]
             # Sum the weights of the one-hot columns corresponding to this feature
-            feat_sum = sum(processed_weights[idx] for idx in indices)
+            feat_sum = float(np.sum([processed_weights[idx] for idx in indices]))
             agg_weights[i] = feat_sum
             
     # Normalize to prevent scale distortion

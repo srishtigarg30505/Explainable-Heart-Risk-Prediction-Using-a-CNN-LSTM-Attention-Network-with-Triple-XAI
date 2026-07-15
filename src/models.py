@@ -161,13 +161,108 @@ def search_patient_history(search_query):
         conn.close()
 
 # --- MACHINE LEARNING MODELS ---
-def build_cnn_lstm_attention(input_shape):
+def build_cnn(input_shape):
     import tensorflow as tf
     inputs = tf.keras.layers.Input(shape=input_shape)
-    outputs = tf.keras.layers.Dense(1)(inputs)
-    model = tf.keras.models.Model(inputs=inputs, outputs=outputs)
+    
+    x = tf.keras.layers.Conv2D(32, (3,3), padding='same', activation='relu')(inputs)
+    x = tf.keras.layers.BatchNormalization()(x)
+    x = tf.keras.layers.MaxPooling2D((2,2))(x)
+    
+    x = tf.keras.layers.Conv2D(64, (3,3), padding='same', activation='relu', name='conv2d_final')(x)
+    x = tf.keras.layers.BatchNormalization()(x)
+    x = tf.keras.layers.MaxPooling2D((2,2))(x)
+    
+    x = tf.keras.layers.Flatten()(x)
+    x = tf.keras.layers.Dense(32, activation='relu')(x)
+    x = tf.keras.layers.Dropout(0.3)(x)
+    
+    outputs = tf.keras.layers.Dense(1, activation='sigmoid')(x)
+    model = tf.keras.models.Model(inputs=inputs, outputs=outputs, name="CNN")
     return model
 
-def compile_model(model):
+def build_cnn_lstm(input_shape):
+    import tensorflow as tf
+    inputs = tf.keras.layers.Input(shape=input_shape)
+    
+    x = tf.keras.layers.Conv2D(32, (3,3), padding='same', activation='relu')(inputs)
+    x = tf.keras.layers.BatchNormalization()(x)
+    x = tf.keras.layers.MaxPooling2D((2,2))(x)
+    
+    x = tf.keras.layers.Conv2D(64, (3,3), padding='same', activation='relu', name='conv2d_final')(x)
+    x = tf.keras.layers.BatchNormalization()(x)
+    x = tf.keras.layers.MaxPooling2D((2,2))(x)
+    
+    # Reshape for LSTM: flatten spatial dimensions into sequence
+    # E.g., if shape is (batch, H, W, C), reshape to (batch, H*W, C)
+    shape = x.shape
+    seq_len = shape[1] * shape[2] if shape[1] is not None else -1
+    x = tf.keras.layers.Reshape((seq_len, shape[-1]))(x)
+    
+    x = tf.keras.layers.LSTM(64)(x)
+    
+    x = tf.keras.layers.Dense(32, activation='relu')(x)
+    x = tf.keras.layers.Dropout(0.3)(x)
+    
+    outputs = tf.keras.layers.Dense(1, activation='sigmoid')(x)
+    model = tf.keras.models.Model(inputs=inputs, outputs=outputs, name="CNN_LSTM")
+    return model
+
+def build_cnn_lstm_attention(input_shape, hp=None):
+    import tensorflow as tf
+    inputs = tf.keras.layers.Input(shape=input_shape)
+    
+    # 1. Convolutional Feature Extraction
+    x = tf.keras.layers.Conv2D(16, (3,3), padding='same', activation='relu', kernel_regularizer=tf.keras.regularizers.l2(0.01))(inputs)
+    x = tf.keras.layers.BatchNormalization()(x)
+    x = tf.keras.layers.MaxPooling2D((2,2))(x)
+    
+    x = tf.keras.layers.Conv2D(32, (3,3), padding='same', activation='relu', name='conv2d_final', kernel_regularizer=tf.keras.regularizers.l2(0.01))(x)
+    x = tf.keras.layers.BatchNormalization()(x)
+    x = tf.keras.layers.MaxPooling2D((2,2))(x)
+    
+    # 2. Sequence Modeling (LSTM)
+    shape = x.shape
+    seq_len = shape[1] * shape[2] if shape[1] is not None else -1
+    x = tf.keras.layers.Reshape((seq_len, shape[-1]))(x)
+    
+    lstm_out = tf.keras.layers.LSTM(32, return_sequences=True, kernel_regularizer=tf.keras.regularizers.l2(0.01))(x)
+    
+    # 3. Self-Attention Mechanism
+    class TabularAttention(tf.keras.layers.Layer):
+        def __init__(self, **kwargs):
+            super(TabularAttention, self).__init__(**kwargs)
+        def call(self, inputs):
+            scores, lstm = inputs
+            weights = tf.nn.softmax(scores, axis=1)
+            context = tf.reduce_sum(weights * lstm, axis=1)
+            return context, weights
+
+    attention_scores = tf.keras.layers.Dense(1, activation='tanh')(lstm_out)
+    context_vector, attention_weights = TabularAttention(name='tabular_attention')([attention_scores, lstm_out])
+    context_vector = tf.keras.layers.Flatten()(context_vector)
+    
+    # 4. Classification Head
+    x = tf.keras.layers.Dense(16, activation='relu', kernel_regularizer=tf.keras.regularizers.l2(0.01))(context_vector)
+    x = tf.keras.layers.Dropout(0.4)(x)
+    
+    outputs = tf.keras.layers.Dense(1, activation='sigmoid')(x)
+    model = tf.keras.models.Model(inputs=inputs, outputs=outputs, name="CNN_LSTM_Attention")
+    return model
+
+def compile_model(model, learning_rate=0.0005, hp=None):
+    import tensorflow as tf
+    
+    # Allow AdamW optimizer if specified
+    optimizer = tf.keras.optimizers.Adam(learning_rate=learning_rate)
+    if hp:
+        opt_choice = hp.Choice('optimizer', values=['adam', 'adamw'])
+        if opt_choice == 'adamw':
+            try:
+                optimizer = tf.keras.optimizers.experimental.AdamW(learning_rate=learning_rate)
+            except AttributeError:
+                optimizer = tf.keras.optimizers.Adam(learning_rate=learning_rate) # Fallback if older TF
+                
+    model.compile(optimizer=optimizer, loss='binary_crossentropy', metrics=['accuracy'])
     return model
 

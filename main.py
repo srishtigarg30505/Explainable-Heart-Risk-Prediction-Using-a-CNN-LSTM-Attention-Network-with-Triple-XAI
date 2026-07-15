@@ -99,7 +99,7 @@ def run_tuning(data, max_trials=5, save_dir='results'):
     def model_builder_tuner(hp):
         model = build_cnn_lstm_attention(input_shape, hp=hp)
         learning_rate = hp.Choice('learning_rate', values=[1e-3, 1e-4])
-        return compile_model(model, learning_rate=learning_rate)
+        return compile_model(model, learning_rate=learning_rate, hp=hp)
         
     tuner = kt.RandomSearch(
         model_builder_tuner,
@@ -137,7 +137,7 @@ def main():
     parser = argparse.ArgumentParser(description="Explainable Heart Disease Prediction Pipeline")
     parser.add_argument('--dataset', type=str, default='heart_disease_cleveland.csv', help='Filename of the CSV dataset')
     parser.add_argument('--tune', action='store_true', help='Run Keras Tuner hyperparameter search')
-    parser.add_argument('--cv', action='store_true', help='Run 5-Fold Cross Validation')
+    parser.add_argument('--cv', action='store_true', default=True, help='Run 5-Fold Cross Validation')
     parser.add_argument('--epochs', type=int, default=80, help='Max number of training epochs')
     parser.add_argument('--batch_size', type=int, default=16, help='Training batch size')
     parser.add_argument('--results_dir', type=str, default='results', help='Directory to save output files')
@@ -166,7 +166,7 @@ def main():
         numerical_cols=numerical_cols,
         categorical_cols=categorical_cols,
         apply_smote=True,
-        random_state=42
+        random_state=0
     )
     
     from src.preprocessing import load_and_clean_data
@@ -282,11 +282,11 @@ def main():
         
     # Model builders
     def cnn_builder(shape):
-        return build_cnn(shape, hp=best_hps)
+        return build_cnn(shape)
     def cnn_lstm_builder(shape):
-        return build_cnn_lstm(shape, hp=best_hps)
+        return build_cnn_lstm(shape)
     def cnn_attention_builder(shape):
-        return build_cnn_lstm_attention(shape, hp=best_hps)
+        return build_cnn_lstm_attention(shape)
         
     # 4. Train Holdout Models
     cnn_model, _, cnn_metrics = train_and_evaluate_holdout(
@@ -387,7 +387,7 @@ def main():
         true_lbl = y_test_true[idx]
         
         # Calculate local Grad-CAM w.r.t final conv layer
-        gc_weights_raw = compute_grad_cam_2d(att_model, sample, layer_name='conv2d_final')
+        gc_weights_raw, _ = compute_grad_cam_2d(att_model, sample, layer_name='conv2d_final')
         # Extract attention weights
         att_weights_raw = get_attention_weights(att_model, sample)
         
@@ -469,7 +469,7 @@ def main():
     all_gc_weights = []
     for i in range(len(data['X_test'])):
         sample = data['X_test'][i:i+1]
-        gc_w_raw = compute_grad_cam_2d(att_model, sample, layer_name='conv2d_final')
+        gc_w_raw, _ = compute_grad_cam_2d(att_model, sample, layer_name='conv2d_final')
         gc_w_agg = aggregate_one_hot_weights(gc_w_raw, feature_mapping, original_features)
         all_gc_weights.append(gc_w_agg)
         

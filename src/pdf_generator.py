@@ -101,8 +101,12 @@ def generate_pdf_report(raw_patient_row, importance_weights, original_features,
     Save HTML and PDF into output_dir.
     """
     guidelines = load_guidelines()
-    diag = "HEART DISEASE PREDICTED (HIGH RISK)" if predicted_prob >= 0.5 else "NORMAL / LOW RISK"
-    diag_class = "danger" if predicted_prob >= 0.5 else "success"
+    if predicted_prob >= 0.5:
+        diag = "FINAL DIAGNOSIS: POSITIVE FOR HEART DISEASE (HIGH RISK)"
+        diag_class = "danger"
+    else:
+        diag = "FINAL DIAGNOSIS: NEGATIVE FOR HEART DISEASE (NORMAL / LOW RISK)"
+        diag_class = "success"
     
     xai_title = "Explainability Consensus (Attention vs. Grad-CAM vs. SHAP)" if shap_weights is not None else "Explainability Consensus (Attention vs. Grad-CAM)"
     
@@ -285,7 +289,7 @@ def generate_pdf_report(raw_patient_row, importance_weights, original_features,
     </table>
     
     <div class="diagnosis-box {diag_class}">
-        Model Recommendation: {diag}
+        {diag}
     </div>
     
     <div class="section-title">Patient Clinical Profile</div>

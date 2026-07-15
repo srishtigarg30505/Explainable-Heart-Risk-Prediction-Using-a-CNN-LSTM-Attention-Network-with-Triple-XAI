@@ -101,7 +101,7 @@ class ClinicalRangeScaler:
     def fit_transform(self, X, y=None):
         return self.transform(X)
 
-def preprocess_pipeline(file_path, numerical_cols, categorical_cols, apply_smote=True, random_state=42):
+def preprocess_pipeline(file_path, numerical_cols, categorical_cols, apply_smote=True, random_state=0):
     """
     Complete preprocessing pipeline.
     1. Loads and imputes missing data.

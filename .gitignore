@@ -42,3 +42,8 @@ lib/
 
 # Disease folder
 Disease/
+
+# Research paper and documents
+research_paper/
+CardioAI_Paper_Edits.docx
+generate_docx.py
